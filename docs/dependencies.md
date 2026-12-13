@@ -27,6 +27,11 @@ AMR++ uses a variety of open-source tools. The tools used, descriptions, and ver
   - Version: 0.7.17
   - DOI: https://doi.org/10.1093/bioinformatics/btp324
 
+### KMA
+  - Description: KMA (k-mer alignment) maps raw reads directly against redundant databases such as MEGARes, giving each read to its single best-matching template. Default mapper for the AMR alignment step (`--aligner kma`); BWA is still used for host removal and can be selected for AMR alignment with `--aligner bwa`.
+  - Version: 1.7.2
+  - DOI: https://doi.org/10.1186/s12859-018-2336-6
+
 ### Kraken2
   - Description: Kraken is a fast taxonomic sequence classifier that assigns taxonomy labels to short-reads.
   - Version: 2.0.8

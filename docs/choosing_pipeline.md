@@ -101,7 +101,7 @@ Individual analysis steps that can be run independently on paired-end data.
 | `trim_qc` | Trimmomatic adapter/quality trimming | `--reads` |
 | `rm_host` | BWA host read removal | `--reads`, `--host` |
 | `resistome` | Full resistome analysis | `--reads`, `--amr`, `--annotation` |
-| `align` | BWA alignment to MEGARes only | `--reads`, `--amr` |
+| `align` | KMA (or `--aligner bwa`) alignment to MEGARes only | `--reads`, `--amr` |
 | `kraken` | Kraken2 taxonomic classification | `--reads`, `--kraken_db` |
 | `qiime2` | QIIME 2 16S rRNA analysis | `--reads`, `--dada2_db` |
 

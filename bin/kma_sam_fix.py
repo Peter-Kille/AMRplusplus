@@ -16,6 +16,11 @@ unchanged:
             the part of the read KMA kept if it trimmed the read).
   * @RG     An @RG header line and an RG:Z tag on every record are added, the
             equivalent of bwa mem -R.
+  * Records where neither the read nor its mate hit any template are dropped
+    (keep them with --keep-unmapped). They carry no AMR information.
+
+The SAM is streamed twice rather than held in memory; only the names, bases
+and qualities of reads that need restoring are kept.
 
 Only the Python standard library is used, so this runs in any container that
 has python3.
@@ -37,8 +42,6 @@ _COMP = str.maketrans("ACGTNacgtn", "TGCANtgcan")
 
 
 def open_text(path):
-    if path == "-":
-        return sys.stdin
     with open(path, "rb") as fh:
         magic = fh.read(2)
     if magic == b"\x1f\x8b":
@@ -49,6 +52,11 @@ def open_text(path):
 def clean_name(name):
     name = name.split(None, 1)[0] if name else name
     return _SUFFIX.sub("", name)
+
+
+def keep_record(f, keep_unmapped):
+    """Drop records where neither the read nor its mate hit any template."""
+    return keep_unmapped or f[2] != "*" or f[6] not in ("*", "=")
 
 
 def mate_of(flag):
@@ -117,33 +125,43 @@ def restore_qual(sam_seq, flag, fq_seq, fq_qual):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--sam", required=True, help="KMA SAM (plain or gzipped, '-' for stdin)")
+    ap.add_argument("--sam", required=True, help="KMA SAM file, plain or gzipped (read twice)")
     ap.add_argument("--fastq", nargs="+", required=True, help="FASTQ file(s) given to KMA")
     ap.add_argument("--mode", choices=("pe", "se", "int"), required=True,
                     help="pe: --fastq R1 R2; se: single-end reads; int: interleaved pairs")
     ap.add_argument("--rg-id", default=None, help="Read group ID to add (with --sample)")
     ap.add_argument("--sample", default=None, help="Read group SM to add")
     ap.add_argument("-o", "--output", default="-", help="Output SAM (default stdout)")
+    ap.add_argument("--keep-unmapped", action="store_true",
+                    help="Also keep records where neither the read nor its mate hit a "
+                         "template (dropped by default; they carry no AMR information)")
     args = ap.parse_args()
 
     if args.mode == "pe" and len(args.fastq) != 2:
         ap.error("--mode pe needs exactly two --fastq files (R1 R2)")
 
-    # Pass 1: which reads need qualities.
-    header, records, wanted = [], [], set()
+    # Pass 1: collect the header and the names of reads that need qualities.
+    # Records are streamed, not held in memory: a KMA SAM can hold tens of
+    # millions of records for a large metagenome.
+    header, wanted, n_records = [], set(), 0
     with open_text(args.sam) as fh:
         for line in fh:
             if line.startswith("@"):
                 header.append(line)
                 continue
             f = line.rstrip("\n").split("\t")
-            if len(f) < 11:
+            if len(f) < 11 or not keep_record(f, args.keep_unmapped):
                 continue
-            f[0] = clean_name(f[0])
-            flag = int(f[1])
+            n_records += 1
             if f[10] == "*" and f[9] != "*":
-                wanted.add(f[0])
-            records.append(f)
+                wanted.add(clean_name(f[0]))
+
+    if not header:
+        sys.stderr.write(
+            "[kma_sam_fix] ERROR: %s has no SAM header, so KMA wrote no SAM output. "
+            "Check the kma_map task's .command.err and *.kma.log for why KMA failed "
+            "(for example it ran out of memory or time).\n" % args.sam)
+        sys.exit(1)
 
     # Pass 2: pick those reads' sequence and qualities out of the FASTQ files.
     found = {}
@@ -153,8 +171,9 @@ def main():
                 # Names should be unique per mate, but keep every copy in case
                 # they are not; the sequence decides which copy is the right one.
                 found.setdefault(name, []).append((mate, seq, qual))
+    del wanted
 
-    # Pass 3: write the fixed SAM.
+    # Pass 3: stream the SAM again and write the fixed copy.
     out = sys.stdout if args.output == "-" else open(args.output, "w")
     missing = 0
     try:
@@ -168,29 +187,37 @@ def main():
             header = header[:pg_at] + [rg_line] + header[pg_at:]
         out.writelines(header)
 
-        for f in records:
-            flag = int(f[1])
-            if f[10] == "*" and f[9] != "*":
-                qual = None
-                mate = mate_of(flag)
-                # Try the mate the flag names first, then any other copy of the read
-                # (KMA writes some pair members without the 0x40/0x80 flags).
-                candidates = sorted(found.get(f[0], ()), key=lambda c: c[0] != mate)
-                for _, fq_seq, fq_qual in candidates:
-                    qual = restore_qual(f[9], flag, fq_seq, fq_qual)
+        with open_text(args.sam) as fh:
+            for line in fh:
+                if line.startswith("@"):
+                    continue
+                f = line.rstrip("\n").split("\t")
+                if len(f) < 11 or not keep_record(f, args.keep_unmapped):
+                    continue
+                f[0] = clean_name(f[0])
+                flag = int(f[1])
+                if f[10] == "*" and f[9] != "*":
+                    qual = None
+                    mate = mate_of(flag)
+                    # Try the mate the flag names first, then any other copy of the read
+                    # (KMA writes some pair members without the 0x40/0x80 flags).
+                    candidates = sorted(found.get(f[0], ()), key=lambda c: c[0] != mate)
+                    for _, fq_seq, fq_qual in candidates:
+                        qual = restore_qual(f[9], flag, fq_seq, fq_qual)
+                        if qual is not None:
+                            break
                     if qual is not None:
-                        break
-                if qual is not None:
-                    f[10] = qual
-                else:
-                    missing += 1
-            if rg:
-                f = [x for x in f if not x.startswith("RG:Z:")] + ["RG:Z:" + rg]
-            out.write("\t".join(f) + "\n")
+                        f[10] = qual
+                    else:
+                        missing += 1
+                if rg:
+                    f = [x for x in f if not x.startswith("RG:Z:")] + ["RG:Z:" + rg]
+                out.write("\t".join(f) + "\n")
     finally:
         if out is not sys.stdout:
             out.close()
 
+    sys.stderr.write("[kma_sam_fix] %d record(s) written.\n" % n_records)
     if missing:
         sys.stderr.write("[kma_sam_fix] %d record(s) kept QUAL '*': read not found in "
                          "the FASTQ input or sequence did not match.\n" % missing)

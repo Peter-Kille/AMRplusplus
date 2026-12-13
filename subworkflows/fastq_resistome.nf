@@ -17,13 +17,13 @@ workflow FASTQ_RESISTOME_WF {
 
     main:
         /* ------------ (1) DEPENDENCIES ---------------------------------- */
-        if ( !file("${baseDir}/bin/AmrPlusPlus_SNP/SNP_Verification.py").exists() ) {
+        if ( params.snp == 'Y' && !file("${params.snp_tool_dir}/SNP_Verification.py").exists() ) {
             build_dependencies()
             rarefactionanalyzer = build_dependencies.out.rarefactionanalyzer
             amrsnp              = build_dependencies.out.amrsnp
         } else {
             rarefactionanalyzer = file("${baseDir}/bin/rarefaction")
-            amrsnp              = files("${baseDir}/bin/AmrPlusPlus_SNP/*", type: 'any')
+            amrsnp              = files("${params.snp_tool_dir}/*", type: 'any')
         }
 
         /* ------------ (2) AMR INDEX --------------------------------------- */
@@ -67,13 +67,13 @@ workflow MERGED_FASTQ_RESISTOME_WF {
 
     main:
         /* ------------ (1) DEPENDENCIES ---------------------------------- */
-        if ( !file("${baseDir}/bin/AmrPlusPlus_SNP/SNP_Verification.py").exists() ) {
+        if ( params.snp == 'Y' && !file("${params.snp_tool_dir}/SNP_Verification.py").exists() ) {
             build_dependencies()
             rarefactionanalyzer = build_dependencies.out.rarefactionanalyzer
             amrsnp              = build_dependencies.out.amrsnp
         } else {
             rarefactionanalyzer = file("${baseDir}/bin/rarefaction")
-            amrsnp              = files("${baseDir}/bin/AmrPlusPlus_SNP/*", type: 'any')
+            amrsnp              = files("${params.snp_tool_dir}/*", type: 'any')
         }  
 
         /* ------------ (2) AMR INDEX ------------------------------------- */
@@ -125,13 +125,13 @@ workflow FASTQ_RESISTOME_SE_WF {
 
     main:
         /* ------------ (1) DEPENDENCIES ---------------------------------- */
-        if ( !file("${baseDir}/bin/AmrPlusPlus_SNP/SNP_Verification.py").exists() ) {
+        if ( params.snp == 'Y' && !file("${params.snp_tool_dir}/SNP_Verification.py").exists() ) {
             build_dependencies()
             rarefactionanalyzer = build_dependencies.out.rarefactionanalyzer
             amrsnp              = build_dependencies.out.amrsnp
         } else {
             rarefactionanalyzer = file("${baseDir}/bin/rarefaction")
-            amrsnp              = files("${baseDir}/bin/AmrPlusPlus_SNP/*")
+            amrsnp              = files("${params.snp_tool_dir}/*")
         }
 
         /* ------------ (2) AMR INDEX --------------------------------------- */

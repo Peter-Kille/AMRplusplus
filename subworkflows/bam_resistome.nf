@@ -10,13 +10,13 @@ workflow BAM_RESISTOME_WF {
 
     main:
         // download resistome and rarefactionanalyzer
-        if (!file("${baseDir}/bin/AmrPlusPlus_SNP/SNP_Verification.py").exists()){
+        if ( params.snp == 'Y' && !file("${params.snp_tool_dir}/SNP_Verification.py").exists() ) {
             build_dependencies()
             rarefactionanalyzer = build_dependencies.out.rarefactionanalyzer
             amrsnp =  build_dependencies.out.amrsnp
         }
         else {
-            amrsnp = files("${baseDir}/bin/AmrPlusPlus_SNP/*", type: 'any')
+            amrsnp = files("${params.snp_tool_dir}/*", type: 'any')
             rarefactionanalyzer = file("${baseDir}/bin/rarefaction")
         }
         // Split sections below for rarefaction and SNP confirmation

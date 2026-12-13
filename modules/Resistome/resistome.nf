@@ -34,9 +34,22 @@ process build_dependencies {
     cp $baseDir/bin/resistome .
 
     #git clone https://github.com/Isabella136/AmrPlusPlus_SNP.git
-    git clone https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git
+    # Shallow clone, retried: full clones can fail on cluster nodes with
+    # "fetch-pack: invalid index-pack output". To skip this step, clone the
+    # tool yourself and set --snp_tool_dir (see params.config).
+    for attempt in 1 2 3; do
+        rm -rf AmrPlusPlus_SNP
+        if git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git; then
+            break
+        fi
+        if [ "\$attempt" -eq 3 ]; then
+            echo "[ERROR] Could not clone AmrPlusPlus_SNP. Clone it on a node with internet access and run with --snp_tool_dir /path/to/AmrPlusPlus_SNP, or use --snp N." >&2
+            exit 1
+        fi
+        sleep 10
+    done
+    rm -rf AmrPlusPlus_SNP/.git
     chmod -R 777 AmrPlusPlus_SNP/
-    cd AmrPlusPlus_SNP
     """
 
 
@@ -378,6 +391,14 @@ process runsnp {
 
     script:
     """
+    # A sample with no AMR gene counts is not a column of the count matrix, and the
+    # SNP tool fails on it. KMA gives no hits to samples without AMR reads, so this
+    # happens; write an empty result instead.
+    if ! head -n 1 ${snp_count_matrix} | tr ',' '\\n' | tr -d '"\\r' | grep -qxF "${sample_id}"; then
+        echo "[INFO] ${sample_id} has no AMR gene counts — skipping SNP verification"
+        : > ${sample_id}.SNP_confirmed_gene.tsv
+        exit 0
+    fi
 
     # Rename BAM to a clean, dot-free stem so the tool's sample subfolder is predictable.
     if [ "${bam}" != "${sample_id}.bam" ]; then

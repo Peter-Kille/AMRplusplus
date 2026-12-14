@@ -25,6 +25,18 @@ def kmaDb(indexfiles) {
     return comp.name - ~/\.comp\.b$/
 }
 
+// KMA writes a consensus sequence (<prefix>.fsa) per sample unless -nc is given.
+def kmaOutFlags() {
+    return params.kma_consensus == 'N' ? '-nc -na -nf' : '-na -nf'
+}
+
+// .res files go to KMA_results, consensus .fsa files to KMA_consensus.
+def kmaPublish(fn) {
+    if (fn.endsWith('.res')) return "KMA_results/${fn}"
+    if (fn.endsWith('.fsa')) return "KMA_consensus/${fn}"
+    return null
+}
+
 def kmaRef(indexfiles) {
     def ref = indexfiles.find { !(it.name ==~ /.*\.(comp\.b|length\.b|name|seq\.b)$/) && !it.name.endsWith('.fai') }
     if (!ref) error "The AMR database fasta is missing from the KMA index files: ${indexfiles}"
@@ -59,7 +71,7 @@ process kma_map {
     label "small"
     label "kma"
 
-    publishDir "${params.output}/Alignment/KMA_results", mode: "copy", pattern: "*.res"
+    publishDir "${params.output}/Alignment", mode: "copy", saveAs: { fn -> kmaPublish(fn) }
 
     input:
         path indexfiles
@@ -68,12 +80,13 @@ process kma_map {
     output:
         tuple val(pair_id), path("${pair_id}.kma.sam.gz"), emit: sam
         path("${pair_id}.res"), emit: res
+        path("${pair_id}.fsa"), emit: consensus, optional: true
 
     script:
     """
     set -euo pipefail
     \$KMA -ipe ${reads[0]} ${reads[1]} -t_db ${kmaDb(indexfiles)} -o ${pair_id} \\
-        -t ${task.cpus} ${params.kma_options} -nc -na -nf -sam \\
+        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
         2> ${pair_id}.kma.log | gzip -c > ${pair_id}.kma.sam.gz
     """
 }
@@ -127,7 +140,7 @@ process kma_map_merged {
     label "small"
     label "kma"
 
-    publishDir "${params.output}/Alignment/KMA_results", mode: "copy", pattern: "*.res"
+    publishDir "${params.output}/Alignment", mode: "copy", saveAs: { fn -> kmaPublish(fn) }
 
     input:
         path indexfiles
@@ -136,6 +149,7 @@ process kma_map_merged {
     output:
         tuple val(sample_id), path("${sample_id}_merged.kma.sam.gz"), path("${sample_id}_unmerged.kma.sam.gz"), emit: sam
         path("*.res"), emit: res, optional: true
+        path("*.fsa"), emit: consensus, optional: true
 
     script:
     """
@@ -145,7 +159,7 @@ process kma_map_merged {
     # merged reads are single-end
     if has_reads ${merged_fq}; then
         \$KMA -i ${merged_fq} -t_db ${kmaDb(indexfiles)} -o ${sample_id}_merged \\
-            -t ${task.cpus} ${params.kma_options} -nc -na -nf -sam \\
+            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
             2> ${sample_id}_merged.kma.log | gzip -c > ${sample_id}_merged.kma.sam.gz
     else
         echo "[INFO] No merged reads for ${sample_id}"
@@ -155,7 +169,7 @@ process kma_map_merged {
     # un-merged reads are interleaved pairs
     if has_reads ${unmerged_fq}; then
         \$KMA -int ${unmerged_fq} -t_db ${kmaDb(indexfiles)} -o ${sample_id}_unmerged \\
-            -t ${task.cpus} ${params.kma_options} -nc -na -nf -sam \\
+            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
             2> ${sample_id}_unmerged.kma.log | gzip -c > ${sample_id}_unmerged.kma.sam.gz
     else
         echo "[INFO] No unmerged reads for ${sample_id}"
@@ -239,7 +253,7 @@ process kma_map_se {
     label "small"
     label "kma"
 
-    publishDir "${params.output}/Alignment/KMA_results", mode: "copy", pattern: "*.res"
+    publishDir "${params.output}/Alignment", mode: "copy", saveAs: { fn -> kmaPublish(fn) }
 
     input:
         path indexfiles
@@ -248,12 +262,13 @@ process kma_map_se {
     output:
         tuple val(sample_id), path("${sample_id}.kma.sam.gz"), emit: sam
         path("${sample_id}.res"), emit: res
+        path("${sample_id}.fsa"), emit: consensus, optional: true
 
     script:
     """
     set -euo pipefail
     \$KMA -i ${read} -t_db ${kmaDb(indexfiles)} -o ${sample_id} \\
-        -t ${task.cpus} ${params.kma_options} -nc -na -nf -sam \\
+        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
         2> ${sample_id}.kma.log | gzip -c > ${sample_id}.kma.sam.gz
     """
 }

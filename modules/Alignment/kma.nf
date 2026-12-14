@@ -103,7 +103,7 @@ process kma_bam {
     """
     set -euo pipefail
 
-    \$PYTHON3 $baseDir/bin/kma_sam_fix.py --sam ${sam} --mode pe \\
+    \$PYTHON3 $baseDir/bin/kma_sam_fix.py --trim-end-indels --sam ${sam} --mode pe \\
         --fastq ${reads[0]} ${reads[1]} --rg-id ${pair_id} --sample ${pair_id} \\
     | \$SAMTOOLS calmd -Q -u - ${kmaRef(indexfiles)} \\
     | \$SAMTOOLS view -@ ${task.cpus} -b ${params.samtools_flag} - \\
@@ -204,7 +204,7 @@ process kma_bam_merged {
     # to_bam <kma sam> <fastq> <mode> <read group> <out prefix>
     to_bam() {
         if has_sam "\$1"; then
-            \$PYTHON3 $baseDir/bin/kma_sam_fix.py --sam "\$1" --fastq "\$2" --mode "\$3" \\
+            \$PYTHON3 $baseDir/bin/kma_sam_fix.py --trim-end-indels --sam "\$1" --fastq "\$2" --mode "\$3" \\
                 --rg-id "\$4" --sample ${sample_id} \\
             | \$SAMTOOLS calmd -Q -u - ${kmaRef(indexfiles)} \\
             | \$SAMTOOLS view -@ ${task.cpus} -b ${params.samtools_flag} - \\
@@ -276,7 +276,7 @@ process kma_bam_se {
     """
     set -euo pipefail
 
-    \$PYTHON3 $baseDir/bin/kma_sam_fix.py --sam ${sam} --mode se \\
+    \$PYTHON3 $baseDir/bin/kma_sam_fix.py --trim-end-indels --sam ${sam} --mode se \\
         --fastq ${read} --rg-id ${sample_id} --sample ${sample_id} \\
     | \$SAMTOOLS calmd -Q -u - ${kmaRef(indexfiles)} \\
     | \$SAMTOOLS view -@ ${task.cpus} -b ${params.samtools_flag} - \\

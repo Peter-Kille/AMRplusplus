@@ -16,6 +16,9 @@ unchanged:
             the part of the read KMA kept if it trimmed the read).
   * @RG     An @RG header line and an RG:Z tag on every record are added, the
             equivalent of bwa mem -R.
+  * CIGAR   Insertions at either end of an alignment become soft clips and
+            deletions there are dropped, as bwa would write them; the SNP
+            verification tool crashes on alignments that start with an indel.
   * Records where neither the read nor its mate hit any template are dropped
     (keep them with --keep-unmapped). They carry no AMR information.
 
@@ -38,6 +41,7 @@ import re
 import sys
 
 _SUFFIX = re.compile(r"/[12]$")
+_CIGAR = re.compile(r"(\d+)([MIDNSHP=X])")
 _COMP = str.maketrans("ACGTNacgtn", "TGCANtgcan")
 
 
@@ -52,6 +56,48 @@ def open_text(path):
 def clean_name(name):
     name = name.split(None, 1)[0] if name else name
     return _SUFFIX.sub("", name)
+
+
+def trim_end_indels(f):
+    """Turn insertions at either end of an alignment into soft clips, and drop
+    deletions there (moving POS past a leading one).
+
+    KMA can start or end an alignment with an indel (e.g. 2I3=1X...), which
+    bwa never does: it soft-clips instead. The AmrPlusPlus_SNP tool crashes on
+    such reads (TypeError in MappingQueryToReference.aaAlignment), so they are
+    rewritten the way bwa would write them. NM/MD are recomputed afterwards by
+    samtools calmd.
+    """
+    if f[5] == "*":
+        return
+    ops = [(int(n), op) for n, op in _CIGAR.findall(f[5])]
+    if not ops:
+        return
+
+    def trim(ops):
+        # ops are in alignment order; returns ops and reference bases removed
+        lead_h = []
+        while ops and ops[0][1] == "H":
+            lead_h.append(ops.pop(0))
+        clip, ref_shift = 0, 0
+        while ops and ops[0][1] in "SID":
+            n, op = ops.pop(0)
+            if op in "SI":
+                clip += n
+            else:
+                ref_shift += n
+        if clip:
+            ops.insert(0, (clip, "S"))
+        return lead_h + ops, ref_shift
+
+    new, lead_shift = trim(ops)
+    rev, _ = trim(new[::-1])
+    new = rev[::-1]
+    if not any(op in "M=X" for _, op in new):
+        return
+    f[5] = "".join("%d%s" % (n, op) for n, op in new)
+    if lead_shift and f[3] != "0":
+        f[3] = str(int(f[3]) + lead_shift)
 
 
 def keep_record(f, keep_unmapped):
@@ -132,6 +178,12 @@ def main():
     ap.add_argument("--rg-id", default=None, help="Read group ID to add (with --sample)")
     ap.add_argument("--sample", default=None, help="Read group SM to add")
     ap.add_argument("-o", "--output", default="-", help="Output SAM (default stdout)")
+    ap.add_argument("--keep-end-indels", dest="trim_end_indels", action="store_false",
+                    help="Keep indels at alignment ends as KMA wrote them (by default they "
+                         "are soft-clipped/dropped, as bwa would write them)")
+    ap.add_argument("--trim-end-indels", dest="trim_end_indels", action="store_true",
+                    help="Soft-clip/drop indels at alignment ends (default)")
+    ap.set_defaults(trim_end_indels=True)
     ap.add_argument("--keep-unmapped", action="store_true",
                     help="Also keep records where neither the read nor its mate hit a "
                          "template (dropped by default; they carry no AMR information)")
@@ -196,6 +248,8 @@ def main():
                     continue
                 f[0] = clean_name(f[0])
                 flag = int(f[1])
+                if args.trim_end_indels and not flag & 0x4:
+                    trim_end_indels(f)
                 if f[10] == "*" and f[9] != "*":
                     qual = None
                     mate = mate_of(flag)

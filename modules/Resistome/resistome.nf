@@ -372,7 +372,8 @@ process runsnp {
 
     publishDir "${params.output}/ResistomeAnalysis/SNP_verification", mode: "copy",
             saveAs: { filename ->
-                if(filename.indexOf(".tsv") > 0)                       "SNP_verification_counts/$filename"
+                if(filename.endsWith("_SNPs_dropped_reads.tsv"))       "SNP_dropped_reads/$filename"
+                else if(filename.indexOf(".tsv") > 0)                  "SNP_verification_counts/$filename"
                 else if(filename.indexOf("snp_coverage_stats") > 0)    "SNP_coverage_stats/$filename"
                 else if(filename.indexOf("snp_verification_summary") > 0) "SNP_summary/$filename"
                 else                                                   "SNP_detailed_output/$filename"
@@ -388,6 +389,7 @@ process runsnp {
         path("${sample_id}.${params.prefix}_SNPs_snp_coverage_stats.csv"),       optional: true, emit: coverage_stats
         path("${sample_id}.${params.prefix}_SNPs_snp_verification_summary.csv"), optional: true, emit: summary
         path("${sample_id}.${params.prefix}_SNPs_resistant_reads.csv"),          optional: true
+        path("${sample_id}.${params.prefix}_SNPs_dropped_reads.tsv"),            optional: true
 
     script:
     """
@@ -404,6 +406,12 @@ process runsnp {
     if [ "${bam}" != "${sample_id}.bam" ]; then
         mv ${bam} ${sample_id}.bam
     fi
+
+    # Drop the few reads that crash the SNP tool (it aborts the whole sample on one
+    # bad read). They are listed in ${sample_id}.${params.prefix}_SNPs_dropped_reads.tsv.
+    \$PYTHON3 $baseDir/bin/snp_read_guard.py -i ${sample_id}.bam -o ${sample_id}.guarded.bam \\
+        --dropped ${sample_id}.${params.prefix}_SNPs_dropped_reads.tsv -t ${task.cpus}
+    mv ${sample_id}.guarded.bam ${sample_id}.bam
 
     \$PYTHON3 SNP_Verification.py -c config.ini -t ${task.cpus} -a true \\
         -i ${sample_id}.bam -o ${sample_id}.${params.prefix}_SNPs \\

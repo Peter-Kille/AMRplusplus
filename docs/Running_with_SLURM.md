@@ -44,6 +44,7 @@ Lightweight tasks: indexing, QC reporting, plotting, and result aggregation.
 | Process | Module |
 |---------|--------|
 | `index` | Alignment/bwa.nf |
+| `kma_index` | Alignment/kma.nf |
 | `HostRemovalStats` | Alignment/bwa.nf |
 | `fastqc` | Fastqc/fastqc.nf |
 | `multiqc` | Fastqc/fastqc.nf |
@@ -74,6 +75,8 @@ Moderate tasks: alignment, read merging, deduplication, and summary statistics.
 | `bwa_align` | Alignment/bwa.nf |
 | `bwa_align_se` | Alignment/bwa.nf |
 | `bwa_merged_align` | Alignment/bwa.nf |
+| `kma_map`, `kma_map_se`, `kma_map_merged` | Alignment/kma.nf |
+| `kma_bam`, `kma_bam_se`, `kma_bam_merged` | Alignment/kma.nf |
 | `samtools_dedup_se` | Alignment/bwa.nf |
 | `samtools_merge_bams` | Alignment/bwa.nf |
 | `MergeReadsFlash` | QC/merge.nf |

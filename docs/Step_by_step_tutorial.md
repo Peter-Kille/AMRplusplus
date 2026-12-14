@@ -200,7 +200,7 @@ rm -rf work/
 
 ## Step 4: Resistome Analysis (resistome)
 
-**What it does:** Aligns reads to the MEGARes antimicrobial resistance gene database using BWA. Generates count matrices at multiple annotation levels (Type, Class, Mechanism, Group, Gene), with optional SNP confirmation and deduplication of alignments.
+**What it does:** Aligns reads to the MEGARes antimicrobial resistance gene database using KMA (use `--aligner bwa` for the previous BWA alignment). Generates count matrices at multiple annotation levels (Type, Class, Mechanism, Group, Gene), with optional SNP confirmation and deduplication of alignments.
 
 **Input:** Non-host FASTQ files from Step 3  
 **Output:**

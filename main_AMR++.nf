@@ -53,6 +53,7 @@ def printPipelineBanner() {
  Pipeline type        : ${pipelineType}
  Input (${inputParam.padRight(12)}) : ${inputPath}
  Output folder        : ${params.output}
+ AMR aligner          : ${params.aligner}
  ===================================
 """
 }
@@ -150,11 +151,15 @@ def helpMessage() {
     Reference Databases:
         --host              Path to host genome for host removal
         --amr               Path to AMR database (MEGARes)
+        --amr_index         Pre-built BWA and/or KMA index of --amr (with *)
         --annotation        Path to AMR annotation file
         --kraken_db         Path to Kraken database
         --dada2_db          Path to DADA2 database (for qiime2)
 
     Analysis Options:
+        --aligner bwa       Align reads to the AMR database with BWA instead
+                            of KMA (default: kma; host removal always uses BWA)
+        --kma_options "..." Extra KMA options (default: "-1t1 -mem_mode")
         --snp N             Skip SNP confirmation analysis (default: Y)
         --deduped Y         Include deduplicated count analysis
                             (increases runtime and storage requirements)
@@ -430,7 +435,7 @@ workflow {
     }  
     else if(params.pipeline == "align") {
         logPipelineStart("Alignment Only",
-            "Aligning reads to MEGARes database with BWA.\n    Generates BAM files for downstream analysis.")
+            "Aligning reads to MEGARes database with ${params.aligner.toUpperCase()}.\n    Generates BAM files for downstream analysis.")
         FASTQ_ALIGN_WF( fastq_files, params.amr)
     }  
     else if(params.pipeline == "kraken") {
@@ -491,7 +496,7 @@ workflow {
     }
     else if(params.pipeline == "se_align") {
         logPipelineStart("Alignment Only",
-            "Aligning reads to MEGARes database with BWA.\n    Generates BAM files for downstream analysis.")
+            "Aligning reads to MEGARes database with ${params.aligner.toUpperCase()}.\n    Generates BAM files for downstream analysis.")
         Channel
             .fromPath(params.reads)
             .map { f -> tuple(f.simpleName, f) }
@@ -551,7 +556,7 @@ workflow {
     }  
     else if(params.pipeline == "merged_align") {
         logPipelineStart("Alignment Only",
-            "Aligning reads to MEGARes database with BWA.\n    Generates BAM files for downstream analysis.")
+            "Aligning reads to MEGARes database with ${params.aligner.toUpperCase()}.\n    Generates BAM files for downstream analysis.")
         Channel
           .fromFilePairs( params.merged_reads, glob: true )
           .ifEmpty { error "No FASTQ files match: ${params.merged_reads}" }

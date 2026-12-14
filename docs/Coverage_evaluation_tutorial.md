@@ -125,7 +125,7 @@ In the counting step the same choice is made with the `match_qcov` parameter, wh
 
 `evaluation_match_qcov` and `evaluation_identity` are both computed from the NM tag, which records each alignment's edit distance. NM is an optional SAM field, so it is not always present.
 
-With the filter off, alignments lacking NM still pass. At any threshold above 0 they are **excluded**, because their identity cannot be verified. BWA-MEM emits NM by default, so BAMs produced by the standard AMR++ alignment step are fine, but BAMs rewritten by other tools may not carry it.
+With the filter off, alignments lacking NM still pass. At any threshold above 0 they are **excluded**, because their identity cannot be verified. BWA-MEM emits NM by default and AMR++ adds NM to KMA alignments with `samtools calmd`, so BAMs produced by the standard AMR++ alignment step are fine, but BAMs rewritten by other tools may not carry it.
 
 If you need to add it:
 

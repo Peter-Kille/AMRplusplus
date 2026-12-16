@@ -98,7 +98,7 @@ See [Choosing the Right Pipeline](choosing_pipeline.md) for a full list of pipel
 **Always run the demo before your first real analysis.** The demo serves two purposes:
 
 1. Confirms that your environment and all software dependencies are working correctly
-2. Downloads and installs the [SNP confirmation software](https://github.com/Isabella136/AmrPlusPlus_SNP) into `bin/AmrPlusPlus_SNP/`
+2. Downloads and installs the [SNP confirmation software](https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP) into `bin/AmrPlusPlus_SNP/`
 
 The SNP software is cloned from GitHub during the `build_dependencies` step. On HPC systems, compute nodes often do not have internet access, which means if you skip the demo and go straight to a full pipeline run on a compute node, the SNP software download will fail.
 

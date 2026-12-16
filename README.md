@@ -161,11 +161,25 @@ Here are some tutorials to run each analysis step by step:
 
 ## SNP verification
 
-AMR++ now works in conjuction with a [custom SNP verification software](https://github.com/Isabella136/AmrPlusPlus_SNP) to evaluate alignments to gene accessions requiring SNP confirmation to confer resistance. To include this workflow, include the ```--snp Y``` flag in your command like this:
+AMR++ now works in conjuction with a [custom SNP verification software](https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP) to evaluate alignments to gene accessions requiring SNP confirmation to confer resistance. To include this workflow, include the ```--snp Y``` flag in your command like this:
 
 ```bash
 nextflow run main_AMR++.nf -profile local --snp Y
 ```
+
+### Installing the SNP verification tool
+
+AMR++ looks for the tool in `bin/AmrPlusPlus_SNP/` (set another folder with `--snp_tool_dir`). If the folder is missing, the `build_dependencies` step clones it from GitHub, but compute nodes on many HPC clusters have no reliable internet access, so the clone fails there. Install it once yourself from a login node (or any machine with internet access), from the AMR++ folder:
+
+```bash
+cd AMRplusplus
+rm -rf bin/AmrPlusPlus_SNP
+git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git bin/AmrPlusPlus_SNP
+```
+
+Use the **Microbial-Ecology-Group** repository shown above. The older [Isabella136/AmrPlusPlus_SNP](https://github.com/Isabella136/AmrPlusPlus_SNP) release runs without errors but writes its results under different file names, so every SNP verification task fails with a `FileNotFoundError`. AMR++ checks for this when it starts and stops with the commands above if the old version is in place. To check by hand, `grep -c OUTPUT_PREFIX bin/AmrPlusPlus_SNP/SNP_Verification.py` prints a number above 0 for the right version and 0 for the old one.
+
+`bin/AmrPlusPlus_SNP/` is not tracked by git, so pulling AMR++ updates leaves it as it is. To update the tool, run the same three commands again.
 This will create with the standard count table (AMR_analytic_matrix.csv) in addition to a count matrix with SNP confirmed counts (SNPconfirmed_AMR_analytic_matrix.csv).
 
 ## Deduplicated counts

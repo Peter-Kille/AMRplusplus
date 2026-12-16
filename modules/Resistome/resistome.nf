@@ -407,10 +407,12 @@ process runsnp {
         mv ${bam} ${sample_id}.bam
     fi
 
-    # The tool is staged from --snp_tool_dir. If its main script is empty or cut
-    # short, python runs it without error and writes nothing, so check it first.
-    if ! grep -q "def main" SNP_Verification.py; then
-        echo "[ERROR] SNP_Verification.py staged from ${params.snp_tool_dir} is empty or incomplete" >&2
+    # The tool is staged from --snp_tool_dir. It must be the Microbial-Ecology-Group
+    # version: the older Isabella136 version (or an empty file) runs without error but
+    # writes its count matrix under another name, so the step finds nothing. The
+    # MEG version is the one that takes an output prefix (OUTPUT_PREFIX).
+    if ! grep -q "OUTPUT_PREFIX" SNP_Verification.py; then
+        echo "[ERROR] SNP_Verification.py staged from ${params.snp_tool_dir} is not the Microbial-Ecology-Group version (an older copy, e.g. from Isabella136/AmrPlusPlus_SNP, or an empty file)" >&2
         echo "[ERROR] (\$(wc -c < SNP_Verification.py) bytes, resolved to \$(readlink -f SNP_Verification.py))." >&2
         echo "[ERROR] Re-clone it: rm -rf ${params.snp_tool_dir} && git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git ${params.snp_tool_dir}" >&2
         exit 1

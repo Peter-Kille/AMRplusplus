@@ -131,7 +131,7 @@ For Singularity or Apptainer profiles, the container image includes all necessar
 **Symptom:** The `build_dependencies` process fails with errors like:
 
 ```
-fatal: unable to access 'https://github.com/Isabella136/AmrPlusPlus_SNP.git/': Could not resolve host: github.com
+fatal: unable to access 'https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git/': Could not resolve host: github.com
 ```
 
 **Cause:** The `build_dependencies` process needs to clone a Git repository (the SNP verification tool), but compute nodes on many HPC clusters do not have internet access. This commonly happens when you submit an `sbatch` job and the job lands on a compute node that is isolated from the network.
@@ -158,9 +158,8 @@ fatal: unable to access 'https://github.com/Isabella136/AmrPlusPlus_SNP.git/': C
 3. **Clone the repository manually.** If neither option above works, you can download the dependency yourself from a node with internet access:
 
    ```bash
-   cd bin/
-   git clone https://github.com/Isabella136/AmrPlusPlus_SNP.git
-   chmod -R 777 AmrPlusPlus_SNP/
+   rm -rf bin/AmrPlusPlus_SNP
+   git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git bin/AmrPlusPlus_SNP
    ```
 
 ### Out of Memory Errors

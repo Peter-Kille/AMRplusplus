@@ -225,6 +225,24 @@ def logPipelineStart(String pipelineName, String description) {
 }
 
 // Pipelines that run Trimmomatic (directly or via a main workflow)
+// The SNP step needs the Microbial-Ecology-Group AmrPlusPlus_SNP. The older
+// Isabella136 release runs without error but writes its count matrix under
+// another name, so every runsnp task fails. Stop before any work if it is staged.
+def checkSnpTool() {
+    if (params.snp != 'Y') return
+    def tool = file("${params.snp_tool_dir}/SNP_Verification.py")
+    if (!tool.exists()) return   // build_dependencies clones the right version
+    if (!tool.text.contains('OUTPUT_PREFIX')) {
+        error """
+        ${params.snp_tool_dir} holds an old or incomplete AmrPlusPlus_SNP (SNP_Verification.py is ${tool.size()} bytes).
+        AMR++ needs the Microbial-Ecology-Group version. On a node with internet access, run:
+            rm -rf ${params.snp_tool_dir}
+            git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git ${params.snp_tool_dir}
+        or run with --snp N to skip SNP verification.
+        """.stripIndent()
+    }
+}
+
 def usesTrimming() {
     def trimPipelines = [null, "help", "demo", "standard_AMR", "fast_AMR", "standard_AMR_wKraken",
                          "se_AMR", "se_AMR_wKraken", "merged_AMR", "merged_AMR_wKraken",
@@ -323,6 +341,7 @@ include { BAM_SNV_WF } from './subworkflows/bam_snv.nf'
 workflow {
 
     printPipelineBanner()
+    checkSnpTool()
 
     if (usesTrimming()) {
         logAdapterInfo()

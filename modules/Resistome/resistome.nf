@@ -407,15 +407,38 @@ process runsnp {
         mv ${bam} ${sample_id}.bam
     fi
 
+    # The tool is staged from --snp_tool_dir. It must be the Microbial-Ecology-Group
+    # version: the older Isabella136 version (or an empty file) runs without error but
+    # writes its count matrix under another name, so the step finds nothing. The
+    # MEG version is the one that takes an output prefix (OUTPUT_PREFIX).
+    if ! grep -q "OUTPUT_PREFIX" SNP_Verification.py; then
+        echo "[ERROR] SNP_Verification.py staged from ${params.snp_tool_dir} is not the Microbial-Ecology-Group version (an older copy, e.g. from Isabella136/AmrPlusPlus_SNP, or an empty file)" >&2
+        echo "[ERROR] (\$(wc -c < SNP_Verification.py) bytes, resolved to \$(readlink -f SNP_Verification.py))." >&2
+        echo "[ERROR] Re-clone it: rm -rf ${params.snp_tool_dir} && git clone --depth 1 https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP.git ${params.snp_tool_dir}" >&2
+        exit 1
+    fi
+
     # Drop the few reads that crash the SNP tool (it aborts the whole sample on one
     # bad read). They are listed in ${sample_id}.${params.prefix}_SNPs_dropped_reads.tsv.
     \$PYTHON3 $baseDir/bin/snp_read_guard.py -i ${sample_id}.bam -o ${sample_id}.guarded.bam \\
         --dropped ${sample_id}.${params.prefix}_SNPs_dropped_reads.tsv -t ${task.cpus}
     mv ${sample_id}.guarded.bam ${sample_id}.bam
 
-    \$PYTHON3 SNP_Verification.py -c config.ini -t ${task.cpus} -a true \\
+    set +e
+    \$PYTHON3 -u SNP_Verification.py -c config.ini -t ${task.cpus} -a true \\
         -i ${sample_id}.bam -o ${sample_id}.${params.prefix}_SNPs \\
         --count_matrix ${snp_count_matrix} --detailed_output=all
+    SNP_STATUS=\$?
+    set -e
+    if [ "\$SNP_STATUS" -ne 0 ]; then
+        echo "[ERROR] SNP_Verification.py exited with status \$SNP_STATUS for ${sample_id}" >&2
+        exit "\$SNP_STATUS"
+    fi
+    if [ ! -f "${sample_id}.${params.prefix}_SNPs/${sample_id}.${params.prefix}_SNPs_${snp_count_matrix}" ]; then
+        echo "[ERROR] SNP_Verification.py exited normally but wrote no count matrix for ${sample_id}. Work folder contents:" >&2
+        ls -la . "${sample_id}.${params.prefix}_SNPs" >&2 || true
+        exit 1
+    fi
 
     # The tool derives its sample subfolder from the FIRST dot-token of the bam name.
     # Since we renamed the bam to ${sample_id}.bam, that token is everything before the

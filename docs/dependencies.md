@@ -53,7 +53,7 @@ AMR++ uses a variety of open-source tools. The tools used, descriptions, and ver
   - DOI: https://doi.org/10.1093/bioinformatics/btp352
 
 ### AmrPlusPlus_SNP
-  - Description: The [AMRPlusPlus_SNP repository](https://github.com/Isabella136/AmrPlusPlus_SNP) contains multiple progams used to either extract SNP info or to verify ARGs for resistant-conferring SNPs. 
+  - Description: The [AMRPlusPlus_SNP repository](https://github.com/Microbial-Ecology-Group/AmrPlusPlus_SNP) contains multiple progams used to either extract SNP info or to verify ARGs for resistant-conferring SNPs. 
   - Version: 0.0.0
   - DOI: 
 

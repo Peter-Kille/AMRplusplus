@@ -11,6 +11,8 @@
  * as they are:
  *   1. kma_map*   runs KMA (label 'kma', which the container profiles point at
  *                 params.kma_container) and writes KMA's SAM, gzipped.
+ *                 -sam 2096 writes only the alignments KMA accepted. Plain -sam also
+ *                 writes the ones KMA itself rejected, which would then be counted.
  *   2. kma_bam*   runs in the main AMR++ container. bin/kma_sam_fix.py gives the
  *                 SAM bwa-style read names, the base qualities KMA leaves out and
  *                 a read group; samtools calmd adds the NM/MD tags that
@@ -86,7 +88,7 @@ process kma_map {
     """
     set -euo pipefail
     \$KMA -ipe ${reads[0]} ${reads[1]} -t_db ${kmaDb(indexfiles)} -o ${pair_id} \\
-        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
+        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam 2096 \\
         2> ${pair_id}.kma.log | gzip -c > ${pair_id}.kma.sam.gz
     """
 }
@@ -159,7 +161,7 @@ process kma_map_merged {
     # merged reads are single-end
     if has_reads ${merged_fq}; then
         \$KMA -i ${merged_fq} -t_db ${kmaDb(indexfiles)} -o ${sample_id}_merged \\
-            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
+            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam 2096 \\
             2> ${sample_id}_merged.kma.log | gzip -c > ${sample_id}_merged.kma.sam.gz
     else
         echo "[INFO] No merged reads for ${sample_id}"
@@ -169,7 +171,7 @@ process kma_map_merged {
     # un-merged reads are interleaved pairs
     if has_reads ${unmerged_fq}; then
         \$KMA -int ${unmerged_fq} -t_db ${kmaDb(indexfiles)} -o ${sample_id}_unmerged \\
-            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
+            -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam 2096 \\
             2> ${sample_id}_unmerged.kma.log | gzip -c > ${sample_id}_unmerged.kma.sam.gz
     else
         echo "[INFO] No unmerged reads for ${sample_id}"
@@ -268,7 +270,7 @@ process kma_map_se {
     """
     set -euo pipefail
     \$KMA -i ${read} -t_db ${kmaDb(indexfiles)} -o ${sample_id} \\
-        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam \\
+        -t ${task.cpus} ${params.kma_options} ${kmaOutFlags()} -sam 2096 \\
         2> ${sample_id}.kma.log | gzip -c > ${sample_id}.kma.sam.gz
     """
 }

@@ -1,6 +1,10 @@
 Details on AMR++ updates
 ------------
 
+# 2026-12-23 Do not count alignments that KMA rejected
+- KMA's plain `-sam` output also lists alignments that KMA itself rejected, and these were counted as hits. All KMA steps now use `-sam 2096`, which writes only the accepted ones. KMA resistome counts from earlier runs can be too high, mainly in samples with many bacteria that are only distantly related to the MEGARes genes.
+- `bin/kma_sam_fix.py` flags a read whose mate was not accepted as "mate unmapped", so that `--deduped Y` keeps working.
+
 # 2026-09-15 Integrated metaSNV module and updated container environments
 
 - **Added SNV calling subworkflow (`bam_snv`)**:

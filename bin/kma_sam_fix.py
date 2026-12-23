@@ -19,6 +19,9 @@ unchanged:
   * CIGAR   Insertions at either end of an alignment become soft clips and
             deletions there are dropped, as bwa would write them; the SNP
             verification tool crashes on alignments that start with an indel.
+  * FLAG    With `kma -sam 2096` a read whose mate was not accepted is written
+            without that mate. Such a read is flagged "mate unmapped", because
+            samtools markdup (--deduped Y) stops if the mate it expects is missing.
   * Records where neither the read nor its mate hit any template are dropped
     (keep them with --keep-unmapped). They carry no AMR information.
 
@@ -103,6 +106,12 @@ def trim_end_indels(f):
 def keep_record(f, keep_unmapped):
     """Drop records where neither the read nor its mate hit any template."""
     return keep_unmapped or f[2] != "*" or f[6] not in ("*", "=")
+
+
+def lone_mate_flag(flag):
+    """Flag of a paired read whose mate is not in the file: set mate unmapped
+    (0x8), clear proper pair (0x2) and mate reverse (0x20)."""
+    return (flag | 0x8) & ~0x22 if flag & 0x1 else flag
 
 
 def mate_of(flag):
@@ -196,6 +205,7 @@ def main():
     # Records are streamed, not held in memory: a KMA SAM can hold tens of
     # millions of records for a large metagenome.
     header, wanted, n_records = [], set(), 0
+    seen_once, seen_twice = set(), set()
     with open_text(args.sam) as fh:
         for line in fh:
             if line.startswith("@"):
@@ -205,8 +215,10 @@ def main():
             if len(f) < 11 or not keep_record(f, args.keep_unmapped):
                 continue
             n_records += 1
+            name = clean_name(f[0])
+            (seen_twice if name in seen_once else seen_once).add(name)
             if f[10] == "*" and f[9] != "*":
-                wanted.add(clean_name(f[0]))
+                wanted.add(name)
 
     if not header:
         sys.stderr.write(
@@ -248,6 +260,9 @@ def main():
                     continue
                 f[0] = clean_name(f[0])
                 flag = int(f[1])
+                if f[0] not in seen_twice:
+                    flag = lone_mate_flag(flag)
+                    f[1] = str(flag)
                 if args.trim_end_indels and not flag & 0x4:
                     trim_end_indels(f)
                 if f[10] == "*" and f[9] != "*":

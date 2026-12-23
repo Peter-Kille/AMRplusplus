@@ -57,7 +57,6 @@ More Information
   - [SNV calling](docs/SNV_calling_tutorial.md)
 - [Configuration](docs/configuration.md)
   - [Tips for using SLURM](docs/Running_with_SLURM.md)
-  - [Plain Slurm pipeline (no Nextflow): BWA and KMA in parallel, plus counts for your own genes and taxonomy](resistome_slurm/README.md)
 - [Output](docs/output.md)
 - [Dependencies](docs/dependencies.md)
 - [Troubleshooting and FAQs](FAQs.md)
